@@ -1,0 +1,11 @@
+# The test corpus and demo intentionally contain fake credentials (Luhn test cards, dummy API keys).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Intentional fake secrets used as detector test fixtures"
+paths = [
+  '''src/test/''',
+  '''src/main/resources/static/app\.js''',
+  '''src/main/java/com/promptshield/audit/DemoDataSeeder\.java''',
+]

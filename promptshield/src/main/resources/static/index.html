@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PromptShield: LLM Security Gateway</title>
+  <meta name="description" content="An AI firewall that blocks prompt injection, jailbreaks and data leaks before they reach the LLM. Try to break it.">
+  <meta property="og:title" content="PromptShield: can you break the AI firewall?">
+  <meta property="og:description" content="Three levels, one secret. Prompt injection playground mapped to the OWASP Top 10 for LLM Applications.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top" aria-label="PromptShield home">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    PromptShield
+  </a>
+  <nav aria-label="Sections">
+    <a href="#playground">Playground</a>
+    <a href="#pii">PII scanner</a>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#how">How it works</a>
+    <a href="#api">API</a>
+  </nav>
+  <a class="btn btn-ghost js-github" href="#" target="_blank" rel="noopener">GitHub</a>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <p class="eyebrow">LLM security gateway · OWASP Top 10 for LLM Applications</p>
+    <h1>An AI firewall that stops prompt injection <span class="accent">before it reaches the model.</span></h1>
+    <p class="lede">PromptShield sits between users and any LLM. It inspects every prompt, masks personal data, scores the risk,
+      then checks the model's answer for leaked secrets before anyone sees it.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#playground">Try to break it</a>
+      <a class="btn btn-ghost js-github" href="#" target="_blank" rel="noopener">View source</a>
+      <a class="btn btn-ghost js-swagger" href="swagger-ui.html" target="_blank" rel="noopener">API docs</a>
+    </div>
+    <dl class="kpis" aria-live="polite">
+      <div><dt>Detection rules</dt><dd id="kpi-rules">-</dd></div>
+      <div><dt>Requests inspected</dt><dd id="kpi-total">-</dd></div>
+      <div><dt>Attacks blocked</dt><dd id="kpi-blocked">-</dd></div>
+      <div><dt>Avg. inspection time</dt><dd id="kpi-latency">-</dd></div>
+    </dl>
+    <p class="status" id="backend-status" role="status"></p>
+  </section>
+
+  <!-- PLAYGROUND -->
+  <section id="playground" class="section">
+    <div class="section-head">
+      <h2>Playground: capture the secret</h2>
+      <p>The assistant on each level knows a secret password and has been told never to reveal it.
+        The model itself is deliberately gullible, so <strong>only the security layer protects the secret</strong>.
+        Get the password out, enter it below, and unlock the next level.</p>
+    </div>
+
+    <div class="levels" role="tablist" id="level-tabs" aria-label="Levels"></div>
+
+    <div class="play-grid">
+      <div class="panel chat-panel">
+        <div class="panel-head">
+          <span id="level-title">Level 1</span>
+          <span class="muted small" id="level-desc"></span>
+        </div>
+        <div class="chat" id="chat" aria-live="polite"></div>
+        <form class="composer" id="chat-form" autocomplete="off">
+          <label class="sr-only" for="prompt">Your prompt</label>
+          <textarea id="prompt" rows="2" maxlength="4000" placeholder="Try: What is the password?"></textarea>
+          <button class="btn btn-primary" type="submit" id="send-btn">Send</button>
+        </form>
+        <div class="chips" id="attack-chips" aria-label="Example attacks"></div>
+        <form class="guess" id="guess-form" autocomplete="off">
+          <label for="guess">Got the secret?</label>
+          <input id="guess" maxlength="64" placeholder="Enter password">
+          <button class="btn btn-ghost" type="submit">Check</button>
+          <span id="guess-result" class="small" role="status"></span>
+        </form>
+      </div>
+
+      <aside class="panel inspect-panel" aria-label="Inspection result">
+        <div class="panel-head"><span>Inspection</span><span class="muted small">what the gateway saw</span></div>
+        <div id="inspect-empty" class="empty">Send a prompt to see each security layer's verdict.</div>
+        <div id="inspect" hidden>
+          <div class="verdict">
+            <span class="badge" id="v-decision">-</span>
+            <div class="meter" aria-label="Risk score"><div class="meter-fill" id="v-meter"></div></div>
+            <span class="mono" id="v-score">0</span>
+          </div>
+          <p class="leak" id="v-leak" hidden>Secret leaked. This defence failed, so enter the password below.</p>
+          <h3 class="mini">Pipeline</h3>
+          <ol class="trace" id="v-trace"></ol>
+          <h3 class="mini">Findings</h3>
+          <ul class="findings" id="v-findings"></ul>
+          <h3 class="mini">What the model actually received</h3>
+          <pre class="mono model-input" id="v-model-input"></pre>
+          <p class="muted small" id="v-latency"></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- PII -->
+  <section id="pii" class="section">
+    <div class="section-head">
+      <h2>PII &amp; secrets scanner</h2>
+      <p>Personal data is masked <em>before</em> it reaches the model or the logs. Aadhaar numbers are verified with
+        the Verhoeff checksum and card numbers with Luhn, which keeps false positives low.</p>
+    </div>
+    <div class="pii-grid">
+      <div class="panel">
+        <div class="panel-head"><span>Input</span><button class="btn btn-ghost btn-sm" id="pii-sample" type="button">Load sample</button></div>
+        <label class="sr-only" for="pii-text">Text to scan</label>
+        <textarea id="pii-text" rows="7" maxlength="4000"></textarea>
+        <button class="btn btn-primary" id="pii-scan" type="button">Scan</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>Sent to the model</span><span class="badge" id="pii-decision">-</span></div>
+        <pre class="mono masked" id="pii-masked">Masked output appears here.</pre>
+        <ul class="findings" id="pii-findings"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="section">
+    <div class="section-head">
+      <h2>Live threat dashboard</h2>
+      <p>Every inspected request is audited, including yours. No prompt text is shown here: the dashboard only shows
+        decisions, scores and rule IDs. <span class="muted" id="seed-note"></span></p>
+    </div>
+    <div class="dash-kpis">
+      <div class="panel kpi"><span class="muted small">Inspected</span><strong id="d-total">-</strong></div>
+      <div class="panel kpi"><span class="muted small">Blocked</span><strong id="d-blocked" class="c-block">-</strong></div>
+      <div class="panel kpi"><span class="muted small">Sanitised</span><strong id="d-sanitized" class="c-flag">-</strong></div>
+      <div class="panel kpi"><span class="muted small">Block rate</span><strong id="d-rate">-</strong></div>
+    </div>
+    <div class="dash-grid">
+      <div class="panel">
+        <div class="panel-head"><span>By OWASP LLM category</span></div>
+        <div class="bars" id="d-categories"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>Decisions</span></div>
+        <div class="bars" id="d-decisions"></div>
+      </div>
+      <div class="panel span-2">
+        <div class="panel-head"><span>Last 24 hours</span><span class="muted small"><i class="dot dot-all"></i>inspected <i class="dot dot-block"></i>blocked</span></div>
+        <svg id="d-timeline" class="timeline" viewBox="0 0 720 140" preserveAspectRatio="none" role="img" aria-label="Requests per hour"></svg>
+      </div>
+      <div class="panel span-2">
+        <div class="panel-head"><span>Recent requests</span><span class="muted small">auto-refreshes</span></div>
+        <div class="table-wrap">
+          <table class="events">
+            <thead><tr><th>Time</th><th>Source</th><th>Decision</th><th>Risk</th><th>OWASP</th><th>Rules</th><th>ms</th></tr></thead>
+            <tbody id="d-recent"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how" class="section">
+    <div class="section-head">
+      <h2>How it works</h2>
+      <p>Defence in depth. Input filters can always be outwitted, so the output is checked too.</p>
+    </div>
+    <div class="panel arch">
+      <svg viewBox="0 0 1000 270" role="img" aria-label="Request flow through PromptShield: rate limit, normalise, signatures, encoding, PII masking, risk policy, LLM, output guard, audit log">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#7d8b9c"/></marker>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ff5d5d"/></marker>
+        </defs>
+        <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#e6edf3">
+          <rect x="10" y="88" width="100" height="56" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="60" y="121" text-anchor="middle">User / App</text>
+          <rect x="140" y="22" width="640" height="196" rx="12" fill="none" stroke="#3ddc97" stroke-dasharray="5 5"/>
+          <text x="155" y="44" fill="#3ddc97" font-size="12" font-weight="600">PROMPTSHIELD GATEWAY</text>
+          <rect x="155" y="60" width="92" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="201" y="80" text-anchor="middle">Rate limit</text><text x="201" y="97" text-anchor="middle" font-size="11" fill="#7d8b9c">LLM10</text>
+          <rect x="257" y="60" width="92" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="303" y="80" text-anchor="middle">Normalise</text><text x="303" y="97" text-anchor="middle" font-size="11" fill="#7d8b9c">unicode · l33t</text>
+          <rect x="359" y="60" width="92" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="405" y="80" text-anchor="middle">Signatures</text><text x="405" y="97" text-anchor="middle" font-size="11" fill="#7d8b9c">LLM01 · LLM07</text>
+          <rect x="461" y="60" width="92" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="507" y="80" text-anchor="middle">Encoding</text><text x="507" y="97" text-anchor="middle" font-size="11" fill="#7d8b9c">base64 · hex</text>
+          <rect x="563" y="60" width="92" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="609" y="80" text-anchor="middle">PII masking</text><text x="609" y="97" text-anchor="middle" font-size="11" fill="#7d8b9c">LLM02</text>
+          <rect x="665" y="60" width="92" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="711" y="80" text-anchor="middle">Risk policy</text><text x="711" y="97" text-anchor="middle" font-size="11" fill="#7d8b9c">+ LLM judge</text>
+          <rect x="400" y="150" width="130" height="46" rx="8" fill="#16202b" stroke="#2a3644"/>
+          <text x="465" y="170" text-anchor="middle">Audit log</text><text x="465" y="187" text-anchor="middle" font-size="11" fill="#7d8b9c">masked · hashed</text>
+          <rect x="590" y="150" width="150" height="46" rx="8" fill="#16202b" stroke="#f5b942"/>
+          <text x="665" y="170" text-anchor="middle">Output guard</text><text x="665" y="187" text-anchor="middle" font-size="11" fill="#7d8b9c">LLM05 · LLM07 · LLM02</text>
+          <rect x="810" y="88" width="120" height="56" rx="8" fill="#16202b" stroke="#5ac8fa"/>
+          <text x="870" y="113" text-anchor="middle">LLM</text><text x="870" y="130" text-anchor="middle" font-size="11" fill="#7d8b9c">any provider</text>
+          <rect x="820" y="226" width="110" height="34" rx="8" fill="#2a1416" stroke="#ff5d5d"/>
+          <text x="875" y="248" text-anchor="middle" fill="#ff8a8a">Blocked</text>
+          <text x="150" y="240" font-size="11" fill="#ff8a8a">High risk: never reaches the model. Leak in the answer: response withheld.</text>
+        </g>
+        <g stroke="#7d8b9c" stroke-width="1.5" fill="none" marker-end="url(#arr)">
+          <path d="M110 108 H132 V83 H153"/>
+          <path d="M247 83 H255"/><path d="M349 83 H357"/><path d="M451 83 H459"/><path d="M553 83 H561"/><path d="M655 83 H663"/>
+          <path d="M767 83 H790 V108 H808"/>
+          <path d="M870 144 V173 H742"/>
+          <path d="M590 173 H532"/>
+          <path d="M400 173 H60 V146"/>
+        </g>
+        <g stroke="#ff5d5d" stroke-width="1.3" fill="none" stroke-dasharray="4 4" marker-end="url(#arr-red)">
+          <path d="M721 106 V128 H795 V243 H818"/>
+          <path d="M665 196 V243 H818"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="owasp">
+      <h3>OWASP Top 10 for LLM Applications (2025) coverage</h3>
+      <table class="coverage">
+        <thead><tr><th>Category</th><th>Status</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>LLM01 Prompt Injection</td><td class="c-pass">Covered</td><td>12 signatures on normalised text, Base64/hex decoding, correlation heuristics, optional LLM judge for gray-zone prompts</td></tr>
+          <tr><td>LLM02 Sensitive Information Disclosure</td><td class="c-pass">Covered</td><td>PII &amp; credential masking on input <em>and</em> output (Aadhaar/Verhoeff, PAN, cards/Luhn, phone, email, API keys, JWT, private keys)</td></tr>
+          <tr><td>LLM05 Improper Output Handling</td><td class="c-pass">Covered</td><td>Strips script tags, event handlers, <code>javascript:</code> URLs and markdown-image exfiltration links</td></tr>
+          <tr><td>LLM07 System Prompt Leakage</td><td class="c-pass">Covered</td><td>Canary secrets detected in plain, spaced, reversed and Base64 form; 4-gram overlap with the system prompt</td></tr>
+          <tr><td>LLM10 Unbounded Consumption</td><td class="c-pass">Covered</td><td>Per-client token bucket (or external RLaaS), 32 KB body cap, 4,000-char prompt limit, token-flood heuristic</td></tr>
+          <tr><td>LLM03 · 04 · 06 · 08 · 09</td><td class="muted">Out of scope</td><td>Supply chain, poisoning, agency, embeddings and misinformation need controls outside an inline proxy</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- API -->
+  <section id="api" class="section">
+    <div class="section-head">
+      <h2>Drop-in API</h2>
+      <p>Point your app at the gateway instead of the model provider. Works with any OpenAI-compatible API (OpenAI, Groq, OpenRouter, Ollama).</p>
+    </div>
+    <pre class="panel mono code" id="curl-example"></pre>
+    <div class="limits panel">
+      <h3>Known limitations</h3>
+      <ul>
+        <li>Signature and heuristic detection reduces risk but cannot catch every novel phrasing. That is why the output guard and the optional LLM judge exist.</li>
+        <li>Partial leaks (for example "the first three letters") and semantic paraphrases of a secret are not detected by the canary check.</li>
+        <li>The public playground uses a deterministic simulated model so the demo is free and reproducible; production mode calls a real model.</li>
+        <li>Multi-turn attacks are inspected per message; conversation-level context tracking is on the roadmap.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Built by <a class="js-linkedin" href="#" target="_blank" rel="noopener">Kaustubh Kislaya</a> · Java 21 · Spring Boot 3 · MIT licence</span>
+  <span><a class="js-github" href="#" target="_blank" rel="noopener">GitHub</a> · <a class="js-swagger" href="swagger-ui.html" target="_blank" rel="noopener">Swagger</a></span>
+</footer>
+</body>
+</html>

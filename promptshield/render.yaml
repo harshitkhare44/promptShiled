@@ -1,0 +1,18 @@
+# Render Blueprint: New → Blueprint → connect this repo. Free tier is enough for the demo.
+services:
+  - type: web
+    name: promptshield
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: TRUST_FORWARDED_FOR       # Render sits behind a proxy; needed for per-client rate limits
+        value: "true"
+      - key: FORWARD_HEADERS_STRATEGY
+        value: framework
+      - key: AUDIT_SALT
+        generateValue: true
+      - key: GATEWAY_API_KEYS          # protects /v1/** - set your own value in the dashboard
+        sync: false
+      - key: LLM_API_KEY               # optional: enables the LLM judge and real-model /v1/chat
+        sync: false

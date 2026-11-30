@@ -1,0 +1,35 @@
+# One-command local run:  docker compose up --build   →  http://localhost:8080
+# Uses Postgres for a persistent audit log. Set LLM_API_KEY in a .env file to use a real model.
+services:
+  promptshield:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/promptshield
+      DATABASE_USERNAME: promptshield
+      DATABASE_PASSWORD: promptshield
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      GATEWAY_API_KEYS: ${GATEWAY_API_KEYS:-}
+      AUDIT_SALT: ${AUDIT_SALT:-local-dev-salt}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: promptshield
+      POSTGRES_USER: promptshield
+      POSTGRES_PASSWORD: promptshield
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U promptshield"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
